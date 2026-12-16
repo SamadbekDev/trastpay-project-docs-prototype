@@ -1,4 +1,4 @@
-# TrastPay DevDocs — frontend (`trastpay-project-docs-prototyp`)
+# TrastPay DevDocs — frontend (`trastpay-project-docs-prototype`)
 
 Loyihalar va mikroservislar uchun dasturchilar hujjatlari portali (React + TypeScript + Vite).
 Ma'lumotlar `trastpay-project-docs-backend` serveridan olinadi.
