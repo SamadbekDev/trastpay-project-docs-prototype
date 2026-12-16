@@ -196,6 +196,14 @@ export const App: React.FC = () => {
     go({ section: next, itemId: next === 'api' || next === 'yaml-studio' ? spec?.id : undefined });
   const selectDoc = (docId: string) => go({ section: 'docs', itemId: docId });
   const selectEndpoint = (endpointId: string) => go({ section: 'api', itemId: spec?.id, subId: endpointId });
+  /** YAML Studio ochiq bo'lsa, sidebar'dagi endpoint editorda ko'rsatiladi (sahifa almashmaydi). */
+  const [editorJump, setEditorJump] = useState<{ path: string; method: string; nonce: number } | null>(null);
+  const jumpInEditor = (endpointId: string) => {
+    const ep = parsed.spec?.endpoints.find((e) => e.id === endpointId);
+    if (!ep) return;
+    setEditorJump({ path: ep.path, method: ep.method, nonce: Date.now() });
+    setSidebarOpen(false);
+  };
   const selectSpec = (specId: string) =>
     go({ section: section === 'yaml-studio' ? 'yaml-studio' : 'api', itemId: specId });
 
@@ -452,7 +460,7 @@ export const App: React.FC = () => {
             selectedSpecId={spec?.id || null}
             onSelectSpec={selectSpec}
             onSelectDoc={selectDoc}
-            onSelectEndpoint={selectEndpoint}
+            onSelectEndpoint={section === 'yaml-studio' ? jumpInEditor : selectEndpoint}
             onSelectService={selectService}
             onOpenNewDoc={() => setModal('doc')}
             onOpenYamlStudio={() => selectSection('yaml-studio')}
@@ -510,6 +518,7 @@ export const App: React.FC = () => {
             onCreateSpec={handleCreateSpec}
             onUpdateSpec={handleUpdateSpec}
             onDeleteSpec={handleDeleteSpec}
+            jumpRequest={editorJump}
             onOpenApiReference={(epId) => go({ section: 'api', itemId: spec?.id, subId: epId })}
             onNavigateOverview={() => selectSection('overview')}
           />

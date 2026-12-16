@@ -30,6 +30,8 @@ interface YamlStudioViewProps {
     payload: { name: string; version: string; yaml: string }
   ) => void;
   onDeleteSpec: (specId: string) => void;
+  /** Sidebar'dan kelgan "editorda ko'rsat" so'rovi; nonce har bosishda yangilanadi. */
+  jumpRequest?: { path: string; method: string; nonce: number } | null;
   onOpenApiReference: (endpointId?: string) => void;
   onNavigateOverview: () => void;
 }
@@ -62,6 +64,7 @@ export const YamlStudioView: React.FC<YamlStudioViewProps> = ({
   onCreateSpec,
   onUpdateSpec,
   onDeleteSpec,
+  jumpRequest,
   onOpenApiReference,
   onNavigateOverview,
 }) => {
@@ -71,6 +74,7 @@ export const YamlStudioView: React.FC<YamlStudioViewProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (selectedSpec) {
@@ -164,14 +168,57 @@ export const YamlStudioView: React.FC<YamlStudioViewProps> = ({
     }
   };
 
-  const openEndpoint = (endpointId: string) => {
-    if (hasUnsavedChanges) {
-      if (!parsedResult.spec) return;
-      if (!window.confirm('O‘zgarishlar saqlanib, API Reference ochilsinmi?')) return;
-      handleSaveAndPublish();
+  /** Live Preview: tahrirlash rejimidan chiqmasdan, endpointni YAML editorda topib belgilaydi. */
+  const jumpToEndpoint = (path: string, method: string) => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const lines = draftYaml.split('\n');
+    const pathRe = new RegExp(`^\\s*["']?${escapeRe(path)}["']?\\s*:`);
+    const pathLine = lines.findIndex((l) => pathRe.test(l));
+    if (pathLine < 0) return;
+
+    const indentOf = (l: string) => (l.match(/^\s*/)?.[0].length ?? 0);
+    const pathIndent = indentOf(lines[pathLine]);
+    const methodRe = new RegExp(`^\\s*["']?${method.toLowerCase()}["']?\\s*:`);
+    let target = pathLine;
+    for (let i = pathLine + 1; i < lines.length; i++) {
+      if (!lines[i].trim()) continue;
+      if (indentOf(lines[i]) <= pathIndent) break;
+      if (methodRe.test(lines[i])) {
+        target = i;
+        break;
+      }
     }
-    onOpenApiReference(endpointId);
+
+    const start = lines.slice(0, target).reduce((n, l) => n + l.length + 1, 0);
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(start, start + lines[target].length);
+    const taStyle = getComputedStyle(ta);
+    const lineHeight = parseFloat(taStyle.lineHeight) || 20;
+    ta.scrollTop = Math.max(0, target * lineHeight - ta.clientHeight / 3);
+
+    // Sahifani faqat belgilangan qator ko'rinmasa suramiz — sticky navbar ostiga tushmasligi uchun
+    // uning balandligini hisobga olamiz (aks holda sarlavha navbar ostida qolib ketadi).
+    const navbarHeight =
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--navbar-height')) || 60;
+    const lineTop =
+      ta.getBoundingClientRect().top +
+      (parseFloat(taStyle.paddingTop) || 0) +
+      target * lineHeight -
+      ta.scrollTop;
+    const visibleTop = navbarHeight + 8;
+    const visibleBottom = window.innerHeight - lineHeight - 8;
+    if (lineTop < visibleTop || lineTop > visibleBottom) {
+      const viewportMiddle = visibleTop + (window.innerHeight - visibleTop) / 3;
+      window.scrollBy({ top: lineTop - viewportMiddle, behavior: 'smooth' });
+    }
   };
+
+  useEffect(() => {
+    if (jumpRequest) jumpToEndpoint(jumpRequest.path, jumpRequest.method);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpRequest?.nonce]);
 
   const handleSaveAndPublish = () => {
     if (!parsedResult.spec) return;
@@ -501,6 +548,7 @@ export const YamlStudioView: React.FC<YamlStudioViewProps> = ({
             </span>
           </div>
           <textarea
+            ref={textareaRef}
             className="yaml-editor-textarea"
             spellCheck={false}
             value={draftYaml}
@@ -594,7 +642,9 @@ export const YamlStudioView: React.FC<YamlStudioViewProps> = ({
                         border: '1px solid var(--border-color)',
                         background: 'var(--bg-surface)',
                       }}
-                      onClick={() => openEndpoint(ep.id)}
+                      type="button"
+                      title="YAML editorda ko‘rsatish"
+                      onClick={() => jumpToEndpoint(ep.path, ep.method)}
                     >
                       <span className={`method-badge method-${ep.method}`}>{ep.method}</span>
                       <div style={{ minWidth: 0, flex: 1 }}>

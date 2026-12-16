@@ -239,13 +239,7 @@ export const ApiReferenceView: React.FC<ApiReferenceViewProps> = ({
           <button
             type="button"
             className="breadcrumb-link"
-            onClick={() => {
-              if (parsedSpec.endpoints[0]) {
-                onSelectEndpoint(parsedSpec.endpoints[0].id);
-              } else {
-                onNavigateOverview();
-              }
-            }}
+            onClick={onNavigateOverview}
           >
             {service.name}
           </button>
@@ -254,9 +248,21 @@ export const ApiReferenceView: React.FC<ApiReferenceViewProps> = ({
             type="button"
             className="breadcrumb-link"
             onClick={() => {
-              const tagGroup = parsedSpec.tags.find((t) => t.name === selectedEndpoint.tags[0]);
-              if (tagGroup?.endpoints[0]) {
-                onSelectEndpoint(tagGroup.endpoints[0].id);
+              const tagName = selectedEndpoint.tags[0];
+              const tagGroup = parsedSpec.tags.find((t) => t.name === tagName);
+              const first = tagGroup?.endpoints[0];
+              if (first && first.id !== selectedEndpoint.id) {
+                onSelectEndpoint(first.id);
+              }
+              // Sidebar'dagi tag guruhini ko'rsatish va qisqa belgilash
+              const el = document.querySelector<HTMLElement>(
+                `[data-tag-group="${CSS.escape(tagName || '')}"]`
+              );
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                el.classList.remove('tag-group-flash');
+                void el.offsetWidth;
+                el.classList.add('tag-group-flash');
               }
             }}
           >

@@ -653,6 +653,17 @@ a {
   text-decoration: underline;
 }
 
+/* Breadcrumb tag link -> sidebar tag group highlight */
+@keyframes tag-group-flash {
+  0%, 40% { background: var(--accent-soft, rgba(59, 130, 246, 0.16)); }
+  100% { background: transparent; }
+}
+
+.tag-group-flash {
+  border-radius: 8px;
+  animation: tag-group-flash 1.4s ease-out;
+}
+
 /* Right Table of Contents */
 .toc-panel {
   width: var(--toc-width);

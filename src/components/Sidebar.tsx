@@ -224,7 +224,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             ) : (
               filteredTags.map((tagGroup) => (
-                <div key={tagGroup.name}>
+                <div key={tagGroup.name} data-tag-group={tagGroup.name}>
                   <div className="sidebar-section-header">
                     <span className="truncate">{tagGroup.name}</span>
                     <span>{tagGroup.endpoints.length}</span>
