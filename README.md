@@ -23,8 +23,12 @@ Hash-routing ishlatiladi — sahifani yangilash, orqaga/oldinga tugmalari va hav
 | `#/` | Birinchi loyiha |
 | `#/:project/:service` | Overview |
 | `#/:project/:service/docs/:docId` | Markdown hujjat |
-| `#/:project/:service/api/:specId/:endpointId` | API Reference |
+| `#/:project/:service/api/:specId` | API kirish sahifasi (info, servers, authentication) |
+| `#/:project/:service/api/:specId/:endpointId` | API endpoint sahifasi |
+| `#/:project/:service/api/:specId/tag/:tag` | Tag sahifasi (endpoint kartalari) |
 | `#/:project/:service/yaml/:specId` | YAML Studio |
+| `#/:project/:service/diagrams/:diagramId` | Diagram Editor |
+| `#/diagram-view?data=...` | Ulashilgan diagramma (faqat ko‘rish) |
 | `#/:project/:service/changelog` | Changelog |
 
 Noto‘g‘ri yoki eskirgan URL avtomatik ravishda mavjud sahifaga yo‘naltiriladi.
@@ -33,8 +37,15 @@ Noto‘g‘ri yoki eskirgan URL avtomatik ravishda mavjud sahifaga yo‘naltiril
 
 - Navbar'da loyiha va mikroservis tanlash; bo‘limlar orasida tablar.
 - **YAML Studio**: `.yaml/.yml/.json` faylni yuklash, copy-paste, jonli validatsiya, bir servisda bir nechta spetsifikatsiya.
-- **API Reference**: tag bo‘yicha guruhlangan endpointlar, 5 tilda kod namunalari, Try It Out.
-- **Docs**: Markdown sahifalar, mundarija (TOC), tahrirlash (`Ctrl+S` — saqlash, `Esc` — bekor qilish).
+- **API Reference** (docusaurus-openapi-docs uslubida): kirish / tag / endpoint sahifalari; Path/Query/Header parametrlari
+  (`required`, possible values, enum jadvali, default, example); Body va Responses uchun content-type tablari,
+  ichma-ich yig‘iladigan schema daraxti (`Array [ … ]`, oneOf/anyOf, circular), Schema / Example (auto) tablari;
+  o‘ng panelda Authorization, 9 tilda kod namunalari (cURL, Python, Go, Node.js, Ruby, C#, PHP, Java, PowerShell),
+  Base URL, parametr formasi, body muharriri, **Send API Request** va javob paneli.
+- **Diagrams** (trastpay-project-docs'dan ko‘chirilgan): Mermaid kod ↔ vizual canvas (React Flow + dagre layout),
+  Properties paneli, saqlash/ochish (har bir mikroservis uchun backendda), import/export, PNG/SVG, Share havolasi.
+- **Docs**: Markdown sahifalar, mundarija (TOC), tahrirlash (`Ctrl+S` — saqlash, `Esc` — bekor qilish);
+  ```` ```mermaid ```` bloklari diagramma sifatida chiziladi (ochish/yig‘ish, to‘liq ekran, zoom).
 - **Qidiruv** (`Ctrl+K` / `⌘K`): barcha hujjatlar va barcha spetsifikatsiyalardagi endpointlar, `↑ ↓ Enter` bilan.
 - Light / Dark tema (tizim sozlamasi bo‘yicha boshlanadi), mobil qurilmalar uchun yon menyu.
 - Backend o‘chiq bo‘lsa — oxirgi saqlangan nusxa ko‘rsatiladi va ogohlantirish chiqadi.

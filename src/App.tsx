@@ -12,6 +12,8 @@ import { DocViewer } from './components/DocViewer';
 import { ApiReferenceView } from './components/ApiReferenceView';
 import { YamlStudioView } from './components/YamlStudioView';
 import { ChangelogView } from './components/ChangelogView';
+import { DiagramsView } from './components/DiagramsView';
+import { DiagramSharePage, isDiagramShareHash } from './components/DiagramSharePage';
 import { CreateDocModal, CreateProjectModal, CreateServiceModal, SearchModal } from './components/Modals';
 
 const STORAGE_KEY = 'trastpay_devdocs_projects_v1';
@@ -26,6 +28,7 @@ const SECTION_TITLES: Record<ActiveSection, string> = {
   docs: 'Docs',
   api: 'API Reference',
   'yaml-studio': 'YAML Studio',
+  diagrams: 'Diagrams',
   changelog: 'Changelog',
 };
 
@@ -56,7 +59,8 @@ export const App: React.FC = () => {
   const [modal, setModal] = useState<ModalKind>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(initialTheme);
-  const [route, navigate] = useHashRoute();
+  const [route, navigate, rawHash] = useHashRoute();
+  const isSharePage = isDiagramShareHash(rawHash);
 
   const routeRef = useRef(route);
   routeRef.current = route;
@@ -129,10 +133,13 @@ export const App: React.FC = () => {
   const usesSpecRoute = section === 'api' || section === 'yaml-studio';
   const spec = (usesSpecRoute && specs.find((s) => s.id === route.itemId)) || specs[0] || null;
   const parsed = useMemo(() => (spec ? parseSpecCached(spec.yaml) : EMPTY_PARSE), [spec]);
-  const endpoint =
-    parsed.spec?.endpoints.find((e) => e.id === route.subId) ?? parsed.spec?.endpoints[0] ?? null;
+  // No endpoint in the URL -> API intro page (or tag page).
+  const endpoint = (section === 'api' && route.subId && parsed.spec?.endpoints.find((e) => e.id === route.subId)) || null;
+  const apiTag =
+    section === 'api' && !endpoint && route.tag && parsed.spec?.tags.some((t) => t.name === route.tag) ? route.tag : null;
   const doc =
     (section === 'docs' && service?.docs.find((d) => d.id === route.itemId)) || service?.docs[0] || null;
+  const diagramId = section === 'diagrams' ? route.itemId : undefined;
 
   // Rewrite unknown / partial URLs to the resolved canonical one (after the backend answered).
   const canonical: Route = !project
@@ -143,30 +150,40 @@ export const App: React.FC = () => {
           projectId: project.id,
           serviceId: service.id,
           section,
-          itemId: section === 'docs' ? doc?.id : usesSpecRoute ? spec?.id : undefined,
+          itemId: section === 'docs' ? doc?.id : usesSpecRoute ? spec?.id : section === 'diagrams' ? diagramId : undefined,
           subId: section === 'api' ? endpoint?.id : undefined,
+          tag: apiTag || undefined,
         };
   const canonicalHash = buildHash(canonical);
 
   useEffect(() => {
-    if (apiStatus === 'connecting') return;
+    if (apiStatus === 'connecting' || isSharePage) return;
     navigate(canonical, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canonicalHash, apiStatus]);
+  }, [canonicalHash, apiStatus, isSharePage]);
 
   useEffect(() => {
     setSidebarOpen(false);
     window.scrollTo({ top: 0 });
-  }, [route.projectId, route.serviceId, route.section, route.itemId, route.subId]);
+  }, [route.projectId, route.serviceId, route.section, route.itemId, route.subId, route.tag]);
 
   useEffect(() => {
+    const diagramName = service?.diagrams?.find((d) => d.id === diagramId)?.name;
     const parts = [
-      section === 'docs' && doc ? doc.title : section === 'api' && endpoint ? endpoint.summary : SECTION_TITLES[section],
+      section === 'docs' && doc
+        ? doc.title
+        : section === 'api' && endpoint
+        ? endpoint.summary
+        : section === 'api' && apiTag
+        ? apiTag
+        : section === 'diagrams' && diagramName
+        ? diagramName
+        : SECTION_TITLES[section],
       service?.name,
       'TrastPay DevDocs',
     ].filter(Boolean);
-    document.title = parts.join(' · ');
-  }, [section, doc, endpoint, service]);
+    document.title = isSharePage ? 'Diagram · TrastPay DevDocs' : parts.join(' · ');
+  }, [section, doc, endpoint, apiTag, diagramId, service, isSharePage]);
 
   // Ctrl/Cmd+K opens search from anywhere
   useEffect(() => {
@@ -193,9 +210,21 @@ export const App: React.FC = () => {
     });
   const selectService = (serviceId: string) => navigate({ projectId: project?.id, serviceId, section });
   const selectSection = (next: ActiveSection) =>
-    go({ section: next, itemId: next === 'api' || next === 'yaml-studio' ? spec?.id : undefined });
+    go({
+      section: next,
+      itemId:
+        next === 'api' || next === 'yaml-studio'
+          ? spec?.id
+          : next === 'diagrams'
+          ? (section === 'diagrams' ? diagramId : undefined) ?? service?.diagrams?.[0]?.id
+          : undefined,
+    });
   const selectDoc = (docId: string) => go({ section: 'docs', itemId: docId });
   const selectEndpoint = (endpointId: string) => go({ section: 'api', itemId: spec?.id, subId: endpointId });
+  const selectApiTag = (tag: string) => go({ section: 'api', itemId: spec?.id, tag });
+  const selectApiIntro = () => go({ section: 'api', itemId: spec?.id });
+  const selectDiagram = (id: string | undefined, opts?: { replace?: boolean }) =>
+    navigate({ projectId: project?.id, serviceId: service?.id, section: 'diagrams', itemId: id }, opts);
   /** YAML Studio ochiq bo'lsa, sidebar'dagi endpoint editorda ko'rsatiladi (sahifa almashmaydi). */
   const [editorJump, setEditorJump] = useState<{ path: string; method: string; nonce: number } | null>(null);
   const jumpInEditor = (endpointId: string) => {
@@ -455,6 +484,11 @@ export const App: React.FC = () => {
             activeSection={section}
             selectedDocId={doc?.id || null}
             selectedEndpointId={endpoint?.id || null}
+            selectedTag={apiTag}
+            onSelectIntro={selectApiIntro}
+            onSelectTag={selectApiTag}
+            selectedDiagramId={diagramId || null}
+            onSelectDiagram={(id) => selectDiagram(id)}
             parsedSpec={parsed.spec}
             specs={specs}
             selectedSpecId={spec?.id || null}
@@ -502,9 +536,25 @@ export const App: React.FC = () => {
             parsedSpec={parsed.spec}
             parseError={parsed.error}
             selectedEndpoint={endpoint}
+            selectedTag={apiTag}
             onOpenYamlStudio={() => selectSection('yaml-studio')}
             onNavigateOverview={() => selectSection('overview')}
             onSelectEndpoint={selectEndpoint}
+            onSelectTag={selectApiTag}
+            onSelectIntro={selectApiIntro}
+          />
+        )}
+
+        {service && section === 'diagrams' && (
+          <DiagramsView
+            project={project}
+            service={service}
+            diagramId={diagramId}
+            onNavigateDiagram={selectDiagram}
+            onServiceChange={(svc) => {
+              patchService(project.id, svc.id, () => svc);
+              markConnected();
+            }}
           />
         )}
 
@@ -528,6 +578,16 @@ export const App: React.FC = () => {
           <ChangelogView project={project} service={service} onNavigateOverview={() => selectSection('overview')} />
         )}
       </>
+    );
+  }
+
+  if (isSharePage) {
+    return (
+      <div className="app-shell">
+        <div className="docs-body">
+          <DiagramSharePage hash={rawHash} />
+        </div>
+      </div>
     );
   }
 

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FileText, FolderOpen, Plus, Search, Tag, Upload, X } from 'lucide-react';
+import { BookOpen, ChevronRight, FileText, FolderOpen, Plus, Search, Tag, Upload, Workflow, X } from 'lucide-react';
 import {
   ActiveSection,
   ApiSpecEntry,
@@ -17,6 +17,11 @@ interface SidebarProps {
   activeSection: ActiveSection;
   selectedDocId: string | null;
   selectedEndpointId: string | null;
+  selectedTag: string | null;
+  onSelectIntro: () => void;
+  onSelectTag: (tag: string) => void;
+  selectedDiagramId: string | null;
+  onSelectDiagram: (diagramId: string | undefined) => void;
   parsedSpec: ParsedOpenApiSpec | null;
   specs: ApiSpecEntry[];
   selectedSpecId: string | null;
@@ -36,6 +41,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeSection,
   selectedDocId,
   selectedEndpointId,
+  selectedTag,
+  onSelectIntro,
+  onSelectTag,
+  selectedDiagramId,
+  onSelectDiagram,
   parsedSpec,
   specs,
   selectedSpecId,
@@ -47,6 +57,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenYamlStudio,
 }) => {
   const [filterText, setFilterText] = useState('');
+  const [collapsedTags, setCollapsedTags] = useState<Set<string>>(new Set());
+  const toggleTag = (name: string) =>
+    setCollapsedTags((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
 
   const groupedDocs = useMemo(() => {
     const map = new Map<string, DocPage[]>();
@@ -151,6 +169,42 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </>
         )}
 
+        {activeSection === 'diagrams' && (
+          <>
+            <div>
+              <div className="sidebar-section-header">
+                <span>Diagrammalar</span>
+                <span>{service.diagrams?.length || 0}</span>
+              </div>
+              {!service.diagrams?.length && (
+                <div className="sidebar-empty">
+                  Hali saqlangan diagramma yo‘q. Muharrirda Mermaid kod yozing va <strong>Save</strong> tugmasini bosing.
+                </div>
+              )}
+              <div className="sidebar-group">
+                {(service.diagrams || []).map((d) => (
+                  <button
+                    key={d.id}
+                    className={`sidebar-item ${selectedDiagramId === d.id ? 'active' : ''}`}
+                    aria-current={selectedDiagramId === d.id ? 'page' : undefined}
+                    onClick={() => onSelectDiagram(d.id)}
+                    title={d.description || d.name}
+                  >
+                    <Workflow size={14} style={{ flexShrink: 0 }} />
+                    <span className="truncate" style={{ flex: 1 }}>
+                      {d.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button className="dropdown-action-btn" onClick={() => onSelectDiagram(undefined)}>
+              <Plus size={14} />
+              <span>Yangi diagramma</span>
+            </button>
+          </>
+        )}
+
         {activeSection === 'changelog' && (
           <div>
             <div className="sidebar-section-header">
@@ -216,6 +270,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
               />
             </div>
 
+            {activeSection === 'api' && parsedSpec && (
+              <div className="sidebar-group">
+                <button
+                  className={`sidebar-item ${!selectedEndpointId && !selectedTag ? 'active' : ''}`}
+                  aria-current={!selectedEndpointId && !selectedTag ? 'page' : undefined}
+                  onClick={onSelectIntro}
+                  title={`${parsedSpec.title} — kirish`}
+                >
+                  <BookOpen size={14} style={{ flexShrink: 0 }} />
+                  <span className="truncate">{parsedSpec.title}</span>
+                </button>
+              </div>
+            )}
+
             {filteredTags.length === 0 ? (
               <div className="sidebar-empty">
                 {filterText.trim()
@@ -223,31 +291,54 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'Endpointlar yo‘q. YAML Studio orqali OpenAPI spetsifikatsiya yuklang.'}
               </div>
             ) : (
-              filteredTags.map((tagGroup) => (
-                <div key={tagGroup.name} data-tag-group={tagGroup.name}>
-                  <div className="sidebar-section-header">
-                    <span className="truncate">{tagGroup.name}</span>
-                    <span>{tagGroup.endpoints.length}</span>
+              filteredTags.map((tagGroup) => {
+                const collapsed = collapsedTags.has(tagGroup.name) && !filterText.trim();
+                const tagActive = activeSection === 'api' && selectedTag === tagGroup.name;
+                return (
+                  <div key={tagGroup.name} data-tag-group={tagGroup.name}>
+                    <div className={`sidebar-section-header sidebar-tag-header ${tagActive ? 'active' : ''}`}>
+                      <button
+                        type="button"
+                        className="sidebar-tag-toggle"
+                        onClick={() => toggleTag(tagGroup.name)}
+                        aria-expanded={!collapsed}
+                        aria-label={`${tagGroup.name} guruhini ${collapsed ? 'ochish' : 'yig‘ish'}`}
+                      >
+                        <ChevronRight size={12} className={`openapi-chevron ${collapsed ? '' : 'open'}`} />
+                      </button>
+                      <button
+                        type="button"
+                        className="sidebar-tag-link truncate"
+                        onClick={() => (activeSection === 'api' ? onSelectTag(tagGroup.name) : toggleTag(tagGroup.name))}
+                      >
+                        {tagGroup.name}
+                      </button>
+                      <span>{tagGroup.endpoints.length}</span>
+                    </div>
+                    {!collapsed && (
+                      <div className="sidebar-group">
+                        {tagGroup.endpoints.map((ep) => {
+                          const active = activeSection === 'api' && selectedEndpointId === ep.id;
+                          return (
+                            <button
+                              key={ep.id}
+                              className={`sidebar-item sidebar-endpoint ${active ? 'active' : ''} ${ep.deprecated ? 'deprecated' : ''}`}
+                              aria-current={active ? 'page' : undefined}
+                              onClick={() => onSelectEndpoint(ep.id)}
+                              title={`${ep.method} ${ep.path} — ${ep.summary}`}
+                            >
+                              <span className={`method-badge method-${ep.method}`}>{ep.method}</span>
+                              <span className="sidebar-endpoint-path">
+                                {activeSection === 'api' ? ep.summary : <span className="mono">{ep.path}</span>}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                  <div className="sidebar-group">
-                    {tagGroup.endpoints.map((ep) => {
-                      const active = activeSection === 'api' && selectedEndpointId === ep.id;
-                      return (
-                        <button
-                          key={ep.id}
-                          className={`sidebar-item ${active ? 'active' : ''} ${ep.deprecated ? 'deprecated' : ''}`}
-                          aria-current={active ? 'page' : undefined}
-                          onClick={() => onSelectEndpoint(ep.id)}
-                          title={`${ep.method} ${ep.path} — ${ep.summary}`}
-                        >
-                          <span className={`method-badge method-${ep.method}`}>{ep.method}</span>
-                          <span className="sidebar-endpoint-path mono">{ep.path}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
 
             {activeSection === 'api' && (

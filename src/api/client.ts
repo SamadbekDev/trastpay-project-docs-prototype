@@ -1,4 +1,4 @@
-import { ApiSpecEntry, DocPage, Microservice, Project } from '../types/docs';
+import { ApiSpecEntry, DiagramEntry, DocPage, Microservice, Project } from '../types/docs';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -127,6 +127,49 @@ export const docsApi = {
   async deleteDoc(projectId: string, serviceId: string, docId: string): Promise<Microservice> {
     const data = await request<{ service: Microservice }>(
       `${svcPath(projectId, serviceId)}/docs/${encodeURIComponent(docId)}`,
+      json('DELETE')
+    );
+    return data.service;
+  },
+
+  async listDiagrams(projectId: string, serviceId: string): Promise<DiagramEntry[]> {
+    const data = await request<{ diagrams: DiagramEntry[] }>(`${svcPath(projectId, serviceId)}/diagrams`);
+    return Array.isArray(data?.diagrams) ? data.diagrams : [];
+  },
+
+  async getDiagram(projectId: string, serviceId: string, diagramId: string): Promise<DiagramEntry> {
+    const data = await request<{ diagram: DiagramEntry }>(
+      `${svcPath(projectId, serviceId)}/diagrams/${encodeURIComponent(diagramId)}`
+    );
+    return data.diagram;
+  },
+
+  createDiagram(
+    projectId: string,
+    serviceId: string,
+    payload: Omit<DiagramEntry, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) {
+    return request<{ diagram: DiagramEntry; service: Microservice }>(
+      `${svcPath(projectId, serviceId)}/diagrams`,
+      json('POST', payload)
+    );
+  },
+
+  updateDiagram(
+    projectId: string,
+    serviceId: string,
+    diagramId: string,
+    payload: Partial<Omit<DiagramEntry, 'id' | 'createdAt' | 'updatedAt'>>
+  ) {
+    return request<{ diagram: DiagramEntry; service: Microservice }>(
+      `${svcPath(projectId, serviceId)}/diagrams/${encodeURIComponent(diagramId)}`,
+      json('PATCH', payload)
+    );
+  },
+
+  async deleteDiagram(projectId: string, serviceId: string, diagramId: string): Promise<Microservice> {
+    const data = await request<{ service: Microservice }>(
+      `${svcPath(projectId, serviceId)}/diagrams/${encodeURIComponent(diagramId)}`,
       json('DELETE')
     );
     return data.service;

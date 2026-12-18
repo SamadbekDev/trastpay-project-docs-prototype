@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { Calendar, ChevronRight, Edit3, FilePlus2, Save, Trash2, User, X } from 'lucide-react';
 import { DocPage, Microservice, Project } from '../types/docs';
 import { headingId, textFromChildren } from '../utils/text';
+import { MermaidBlock } from './MermaidBlock';
 
 interface DocViewerProps {
   project: Project;
@@ -77,6 +78,17 @@ const Blockquote: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
 
 // TOC uses buttons + scrollIntoView instead of #anchors, because the hash is used for routing.
 const markdownComponents: Components = {
+  pre: ({ children, node: _node, ...rest }) => {
+    // ```mermaid fenced blocks -> rendered diagram
+    const child = React.Children.toArray(children)[0];
+    if (React.isValidElement<{ className?: string; children?: React.ReactNode }>(child)) {
+      const cls = child.props.className || '';
+      if (/\blanguage-mermaid\b/.test(cls)) {
+        return <MermaidBlock code={String(textFromChildren(child.props.children)).replace(/\n$/, '')} />;
+      }
+    }
+    return <pre {...rest}>{children}</pre>;
+  },
   blockquote: ({ children }) => <Blockquote>{children}</Blockquote>,
   h2: ({ children }) => <h2 id={headingId(textFromChildren(children))}>{children}</h2>,
   h3: ({ children }) => <h3 id={headingId(textFromChildren(children))}>{children}</h3>,

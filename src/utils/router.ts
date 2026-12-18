@@ -7,9 +7,13 @@ import { ActiveSection } from '../types/docs';
  *   #/                                          -> first project overview
  *   #/:project/:service                          -> overview
  *   #/:project/:service/docs/:docId
- *   #/:project/:service/api/:specId/:endpointId
+ *   #/:project/:service/api/:specId              -> API intro (info, servers, auth)
+ *   #/:project/:service/api/:specId/:endpointId  -> endpoint page
+ *   #/:project/:service/api/:specId/tag/:tag     -> tag page (endpoint cards)
  *   #/:project/:service/yaml/:specId
+ *   #/:project/:service/diagrams/:diagramId
  *   #/:project/:service/changelog
+ *   #/diagram-view?data=...                      -> shared read-only diagram (see DiagramSharePage)
  */
 export interface Route {
   projectId?: string;
@@ -17,6 +21,8 @@ export interface Route {
   section: ActiveSection;
   itemId?: string;
   subId?: string;
+  /** API section only: tag name when the tag page is open. */
+  tag?: string;
 }
 
 const SECTION_TO_SLUG: Record<ActiveSection, string> = {
@@ -24,6 +30,7 @@ const SECTION_TO_SLUG: Record<ActiveSection, string> = {
   docs: 'docs',
   api: 'api',
   'yaml-studio': 'yaml',
+  diagrams: 'diagrams',
   changelog: 'changelog',
 };
 
@@ -31,6 +38,7 @@ const SLUG_TO_SECTION: Record<string, ActiveSection> = {
   docs: 'docs',
   api: 'api',
   yaml: 'yaml-studio',
+  diagrams: 'diagrams',
   changelog: 'changelog',
 };
 
@@ -43,18 +51,21 @@ function safeDecode(part: string): string {
 }
 
 export function parseHash(hash: string): Route {
-  const [projectId, serviceId, sectionSlug, itemId, subId] = hash
+  const [projectId, serviceId, sectionSlug, itemId, subId, extra] = hash
     .replace(/^#\/?/, '')
+    .split('?')[0]
     .split('/')
     .filter(Boolean)
     .map(safeDecode);
   const section = (sectionSlug && SLUG_TO_SECTION[sectionSlug]) || 'overview';
+  const isTagPage = section === 'api' && subId === 'tag' && extra !== undefined;
   return {
     projectId,
     serviceId,
     section,
-    itemId: section === 'overview' ? undefined : itemId,
-    subId: section === 'api' ? subId : undefined,
+    itemId: section === 'overview' || section === 'changelog' ? undefined : itemId,
+    subId: section === 'api' && !isTagPage ? subId : undefined,
+    tag: isTagPage ? extra : undefined,
   };
 }
 
@@ -67,33 +78,41 @@ export function buildHash(route: Route): string {
       parts.push(slug);
       if (route.itemId && route.section !== 'changelog') {
         parts.push(route.itemId);
-        if (route.subId && route.section === 'api') parts.push(route.subId);
+        if (route.section === 'api') {
+          if (route.tag) parts.push('tag', route.tag);
+          else if (route.subId) parts.push(route.subId);
+        }
       }
     }
   }
   return `#/${parts.filter(Boolean).map((p) => encodeURIComponent(p!)).join('/')}`;
 }
 
-export function useHashRoute(): [Route, (route: Route, opts?: { replace?: boolean }) => void] {
+export function useHashRoute(): [Route, (route: Route, opts?: { replace?: boolean }) => void, string] {
+  const [hash, setHash] = useState(() => window.location.hash);
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
 
   useEffect(() => {
-    const onChange = () => setRoute(parseHash(window.location.hash));
+    const onChange = () => {
+      setHash(window.location.hash);
+      setRoute(parseHash(window.location.hash));
+    };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
 
   const navigate = useCallback((next: Route, opts?: { replace?: boolean }) => {
-    const hash = buildHash(next);
-    if (hash === window.location.hash) return;
+    const nextHash = buildHash(next);
+    if (nextHash === window.location.hash) return;
     if (opts?.replace) {
       // replaceState does not fire hashchange, so update state manually.
-      window.history.replaceState(null, '', hash);
-      setRoute(parseHash(hash));
+      window.history.replaceState(null, '', nextHash);
+      setHash(nextHash);
+      setRoute(parseHash(nextHash));
     } else {
-      window.location.hash = hash;
+      window.location.hash = nextHash;
     }
   }, []);
 
-  return [route, navigate];
+  return [route, navigate, hash];
 }

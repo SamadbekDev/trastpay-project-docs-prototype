@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   Sun,
+  Workflow,
 } from 'lucide-react';
 import { ActiveSection, Microservice, Project } from '../types/docs';
 
@@ -74,6 +75,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'docs', label: 'Docs', icon: <BookOpen size={15} />, badge: selectedService?.docs.length },
     { id: 'api', label: 'API Reference', icon: <Code2 size={15} />, badge: endpointCount },
     { id: 'yaml-studio', label: 'YAML Studio', icon: <FileCode2 size={15} /> },
+    { id: 'diagrams', label: 'Diagrams', icon: <Workflow size={15} />, badge: selectedService?.diagrams?.length },
     { id: 'changelog', label: 'Changelog', icon: <History size={15} /> },
   ];
 
